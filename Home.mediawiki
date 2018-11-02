@@ -1,3 +1,145 @@
 __TOC__
 
-[[FAQ]]
+== Frequently ask questions about commands ==
+[[FAQ|Frequently ask questions about commands]]
+
+== useful stuff ==
+
+=== add env variables / new tcl-modules ===
+add and modify the following lines to your ''.vmdrc'' file:
+<source lang="tcl">
+set env(TCLLIBPATH) [list /pathtomylibs/lib/tcllib1.18 /pathtomylibs/lib /pathtomybin/bin]
+lappend auto_path /pathtomylibs/lib/tcllib1.18 /pathtomylibs/lib /pathtomybin/bin
+</source>
+
+=== change default VMD scene ===
+add and modify the following lines to your ''.vmdrc'' file:
+<source lang="tcl">
+color Display Background white
+color Axes Labels blue3
+color Labels Bonds black
+</source>
+
+=== change default VMD scene ===
+add and modify the following lines to your ''.vmdrc'' file:
+<source lang="tcl">
+color Display Background white
+color Axes Labels blue3
+color Labels Bonds black
+</source>
+
+=== change the default representation ===
+add and modify the following lines to your ''.vmdrc'' file:
+<source lang="tcl">
+############################################
+##### default stuff 
+############################################
+mol default style {Licorice 0.300000 12.000000 12.000000}
+mol default material {Diffuse} 
+mol default color {resname}
+
+if {[molinfo num] < 1} {
+ return
+} else {
+mol modcolor 0 0 ResName
+mol modstyle 0 0 Licorice
+mol modmaterial 0 0 Diffuse
+}
+</source>
+
+
+=== Molecule Name in Window Title ===
+code from: [https://sites.google.com/site/akohlmey/random-hacks/vmd-initialization-scripts|Alex Kohlmeyer]<br>
+add and modify the following lines to your ''.vmdrc'' file:
+<source lang="tcl">
+# define global variable to store X window id.
+set vmd_opengl_wid -1
+global vmd_opengl_wid
+
+# callback function to be called when the top molecule changes
+proc vmd_change_opengl_name {args} {
+    global vmd_opengl_wid
+    if {[molinfo num] < 1} return
+
+    if {[llength $args] == 0} {
+        set name [join [molinfo top get name]]
+    } else {
+        set name [lindex $args 0]
+        if { [string equal $name vmd_molecule] } {
+            set name [join [molinfo top get name]]
+        }
+    }
+    if {$vmd_opengl_wid > 0} {
+        catch {exec xprop -id $vmd_opengl_wid \
+            -set WM_NAME "VMD [vmdinfo version]: $name"} 
+        catch {exec xprop -id $vmd_opengl_wid \
+            -set WM_ICON_NAME $name}
+    }
+}
+
+# activate callback
+trace variable vmd_molecule w vmd_change_opengl_name
+
+# record window id for automatic title change
+after idle {
+    global vmd_opengl_wid
+    if {![catch {exec xwininfo -name \
+        "VMD [vmdinfo version] OpenGL Display"} val ]} {
+        set vmd_opengl_wid [lindex $val 3]
+    }
+    vmd_change_opengl_name
+}
+</source>
+
+
+=== adding new grps to the commands solvent/ions etc. ===
+add and modify the following lines to your ''.vmdrc'' file:
+<source lang="tcl">
+ atomselect macro ion {resname AL BA CA CAL CD CES CLA CL CO CS CU CU1 CUA HG IN IOD K MG MN3 MO3 MO4 MO5 MO6 NA NAW OC7 PB POT PT RB SOD TB TL WO4 YB ZN ZN1 ZN2 Ca CO3
+ }
+ atomselect macro ions {ion
+ }
+ atomselect macro solvent {not (protein or sugar or nucleic or lipid or ion)
+ }
+</source>
+
+=== Desaturated Colors ===
+code from: [https://sites.google.com/site/akohlmey/random-hacks/vmd-initialization-scripts|Alex Kohlmeyer]<br>
+add and modify the following lines to your ''.vmdrc'' file:
+<source lang="tcl">
+############################################
+### Desaturated Colors
+## https://sites.google.com/site/akohlmey/random-hacks/vmd-initialization-scripts
+color change rgb  0 0.1 0.2 0.7 ;# blue
+color change rgb  1 0.7 0.2 0.1 ;# red
+color change rgb  3 0.7 0.4 0.0 ;# orange
+color change rgb  4 0.8 0.7 0.1 ;# yellow
+color change rgb  7 0.1 0.7 0.2 ;# green
+color change rgb 10 0.1 0.7 0.8 ;# cyan
+color change rgb 11 0.6 0.1 0.6 ;# purple
+</source>
+
+
+=== add programs to vmd ===
+for a small proc that turns off water 
+add and modify the following lines to your ''.vmdrc'' file:
+<source lang="tcl">
+proc s_nowater {{molid top}} {
+for {set i 0} {$i<[molinfo $molid get numreps]} {incr i} {
+mol showrep $molid $i off
+}
+mol selection {not solvent}
+mol rep {Licorice 0.300000 12.000000 12.000000}
+mol material {Diffuse} 
+mol color {resname}
+mol addrep $molid
+}
+</source>
+just type '''s_nowater''' in the console to execute it in VMD
+
+=== add coarse-grain model to selection ===
+If you want to add a coarse-grain model (e.g. here martini) to the selection available in VMD type the following command in the shell or add the lines to your ~/.vmdrc
+<source lang="tcl"> 
+atomselect macro cg "type BB SC1 SC2 SC3"
+atomselect macro solvent "not (protein or sugar or nucleic or lipid or ion or cg)"
+</source>
