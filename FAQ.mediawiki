@@ -1,0 +1,159 @@
+__TOC__
+=Load & Save Trajectories=
+[http://www.ks.uiuc.edu/Research/vmd/current/ug/node140.html mol] or [https://sites.google.com/site/akohlmey/software/topotools/topotools---documentation topotools]
+==load a new molecule==
+<source lang="tcl">
+mol new molecule.gro ;# general
+set molid [mol new molecule.gro] ;# save molid
+set molid [topo readlammpsdata system.data] ;# read LAMMPS-DATA
+</source>
+
+==load trajectories==
+===general===
+<source lang='tcl'>
+mol addfile traj.xtc waitfor all ;# general
+mol addfile traj.xtc type xtc waitfor all step 10 first 100 last 1000 $molid ;# with options
+</source>
+
+==save files or trajectories==
+[http://www.ks.uiuc.edu/Research/vmd/current/ug/node121.html animate]
+===general===
+<source lang='tcl'>
+animate write psf topology.psf $molid ;# write psf files (bonds,angles,dihedrals,mass etc) for molid = $molid
+animate write pdb system.pdb beg now end now ;# write only current snapshot as PDB
+topo writelammpsdata system.data -molid $molid ;# write lammps file for molid = $molid
+</source>
+===Save selection===
+<source lang='tcl'>
+$sel writepdb selection.pdb ;# save selection (wrapper around animate)
+animate write pdb selection.pdb sel $sel ;# otherway to save selection
+topo writelammpsdata system.data -sel $sel ;# write lammps file
+</source>
+
+===trajectory===
+<source lang='tcl'>
+animate write pdb traj.pdb ;# write pdb for all snapshots
+animate write dcd traj.dcd beg 0 end -1 ;# writes from the first to the last frame
+</source>
+
+=atomselections=
+==define selections==
+<source lang='tcl'>
+set sel [atomselect top all] ;# select all atoms
+set sel [atomselect 0 "protein"] ;# select all atoms of protein in VMDmolecule with molid=0
+#
+set molid [mol new system.gro] ;# reads in new system
+set sel [atomselect $molid "same fragment as type OW and within 3.0 of protein"] ;# select all atoms which are type OW or of the same fragment AND which are in a radius of 3.0 to all atoms in group protein
+$sel update ;# update dynamic selection (faster then delete + redifne)
+$sel delete ;# delete the selection (important for memory usage in for loops)
+</source>
+
+==get / set values of selections==
+<source lang='tcl'>
+atomselect keywords ;# list of possible attributes to set / get
+$sel get residue ;# get residue ID
+$sel set resid [$sel get residue] ;# set resID to be residueID
+# set resID to be residueID+1 (so it starts with 1 and not 0)
+set tmp ""
+foreach resid [$sel get residue] {incr resid; lappend tmp $resid}
+$sel set resid $tmp
+</source>
+
+=Box informations=
+<source lang="tcl">
+pbc get ;# returns box dimensions (a b c alpha beta gamma)
+molinfo $molid get "a b c alpha beta gamma" ;# same as pbc get
+molinfo top set "a b" "10 20" ;# change box size a to 10 and b to 20
+</source>
+
+=Move atoms / wrap them=
+==wrap atoms back in box==
+<source lang='tcl'>
+pbc wrap ;#
+pbc wrap -all ;# wrap atoms back in the box for every timestep
+pbc wrap -compound fragment ;# keep fragments [resid, residue, chain, ...] together
+pbc wrap -center com ;# wrap around the center of mass
+pbc box -center com ;# show box around COM
+pbc wrap -center com -centersel "type CAL CO3" ;# define COM as COM of type CAL CO3 
+</source>
+
+==move atoms==
+[http://www.ks.uiuc.edu/Research/vmd/current/ug/node192.html Vecotrs and Matrices]
+[http://www.ks.uiuc.edu/Research/vmd/current/ug/node194.html transformationmatrix / matrixoperations] 
+<source lang='tcl'>
+$sel moveby $vector ;# move selection $sel by $vector
+#
+set matrix [transaxis x 90 deg] ;# transformation matrix to rotate around x by 90 degree
+set matrix [transvec $vector] ;# transformation matrix to bring x axis along the $vector
+set matrix [transvecinv $vector] ;# transformation matrix to bring $vector along to the x axis
+$sel move $matrix ;# use transformation matrix on selection $sel
+</source>
+
+=Utils=
+==misc==
+<source lang='tcl'>
+set b 2; set a [expr int(ceil(2.4*$b))] ;# math: 2.4 x 2 => 4.8 =ceil=> 5.0 =int=> 5
+</source>
+==lists==
+<source lang="tcl">
+set list {1 2 3 4}
+set array {{1 2 3} {1 2}}
+set array [list [list 1 2] {1 3}]
+set list "1 2 4 3 1"
+
+llength $list ;# length of list => 5
+lindex $list 2 ;# get 3rd entry of list => 4
+lassign $list a b c d e ;# a=>1 b=>2 c=>4 d=>3 e=>1
+lsort -unique -integer -decreasing $list ;# sort list (decreasing, assume integers, make them unique) => "4 3 2 1"
+lsearch $list 1 ;# search for first hit of pattern "1" in the list, return index (-1 if not found) => 0
+lreplace $list 2 2 hello there ;# replace from entry 2 to entry 2 by "hello there" => "1 2 hello there 3 1"
+lrange $list end-2 end ;# returns the values from entry end-2 to end => "4 3 1"
+lappend list 2 ;# append 2 to list (changes $list !) => 1 2 4 3 1 2
+</source>
+
+==vectors==
+[http://www.ks.uiuc.edu/Research/vmd/current/ug/node193.html vectors]
+===basic math===
+<source lang="tcl">
+vecadd $vector1 $vector2 ;# [$vector3 $vector4 ...] returns the sum of all terms
+vecsub {10 9.8 7} {0.1 0 -0.1} ;# substract vectors => "9.9 9.8 7.1"
+vecscale .2 {1 2 3} ;# Returns the vector of the scalar value c applied to each term of v => "0.2 0.4 0.6"
+</source>
+===add math===
+<source lang='tcl'>
+vecmean { 1 2 3 } ;# Returns the mean of the elements in v => 2.0
+vecdot {1 -2 3} {4 5 6} ;# Returns the scalar dot product of the two vectors => 12
+veccross {1 0 0} {0 1 0} ;# Returns the vector cross product of the two vectors => "0 0 1"
+veclength {3 4 12} ;# Returns the scalar length of v (||v||) => 13.0
+veclength2 {5 12} ;# Returns the scalar length of v (||v||^2) => 169
+vecnorm {2 -3 1} ;# Returns the vector of length 1 directed along v => "0.534522 -0.801783 0.267261"
+vecdist {0 0 0} {3 4 0} ;# Returns the distance between the two vectors ( || v_2 - v_1 || ) => 5.0
+vecinvert {3 -4 5} ;# Returns the additive inverse of v ($ -$ v). "-3 4 -5"
+</source>
+
+===rarely used / list operations===
+<source lang="tcl">
+vecmul {1 2 3} {4 5 6} ;# multiplies the vectors term-by-term => "4 10 18"
+vecsum { 1 2 3 } ;# Returns the sum of the elements in v => 6.0
+vecstddev { 1 2 3 4 5 6 7 8 9 10 } ;#  Returns the standard deviation of the elements in v => 2.87228131294
+</source>
+
+==loops==
+<source lang="tcl">
+# default for loop
+for {set i 0} {$i < 10} {incr i} {
+ set j [expr $i * 10]
+ puts $j
+}
+# loop over a list
+foreach entry $list {puts $entry}
+# loop over a list
+foreach a $list_a b $list_b {puts "a = $a \n b =  $b"}
+</source>
+
+==Save files==
+<source lang="tcl">
+set fp [open "file.dat" "w"] ;# opens file (filepointer = $fp)
+puts $fp "Hallo" ;# writes Hallo in file (filepointer = $fp)
+close $fp ;# close file (filepointer = $fp)
+</source>
